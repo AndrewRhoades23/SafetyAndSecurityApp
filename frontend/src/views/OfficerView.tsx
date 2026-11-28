@@ -1224,9 +1224,21 @@ if (editingId) {
                           fontWeight: 600,
                         }}
                       >
-                        Ticket #{ticket.id} — {ticket.plate}
-                      </summary>
+                        <span style={{ fontWeight: 700 }}>
+                          {ticket.plate}
+                        </span>
 
+                        <span
+                          style={{
+                            marginLeft: 10,
+                            textTransform: "capitalize",
+                            color: "#334155",
+                            fontWeight: 500,
+                          }}
+                        >
+                          — {ticket.status}
+                        </span>
+                      </summary>
                       <div
                         style={{
                           marginTop: 14,

@@ -1905,9 +1905,21 @@ function openEditTicket(ticket: Ticket) {
                     filtered.map((ticket) => (
                       <details key={ticket.id}>
                         <summary>
-                          Ticket #{ticket.id} — {ticket.plate}
-                        </summary>
+                          <span style={{ fontWeight: 700 }}>
+                            {ticket.plate}
+                          </span>
 
+                          <span
+                            style={{
+                              marginLeft: 10,
+                              textTransform: "capitalize",
+                              color: "#334155",
+                              fontWeight: 500,
+                            }}
+                          >
+                            — {ticket.status}
+                          </span>
+                        </summary>
                         <div className="admin-mobile-ticket-details">
                           {[
                             ["Student ID", ticket.studentId],
