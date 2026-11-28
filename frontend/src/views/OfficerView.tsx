@@ -123,6 +123,8 @@ export default function OfficerView({ tickets, setTickets }: {
   const [sort, setSort] = useState<Sort>("newest")
   const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">("all")
   const [selected, setSelected] = useState<Ticket | null>(null)
+  const [confirmingDraft, setConfirmingDraft] =
+   useState<Ticket | null>(null);
   const [myOnly, setMyOnly] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editError, setEditError] = useState("")
@@ -328,6 +330,7 @@ async function lookupVehicle() {
       );
 
       setSelected(null);
+      setConfirmingDraft(null);
     } catch (error) {
       console.error(error);
 
@@ -1186,7 +1189,7 @@ if (editingId) {
                       {canIssueDraft(ticket) && (
                         <button
                           type="button"
-                          onClick={() => issueDraft(ticket)}
+                          onClick={() => setConfirmingDraft(ticket)}
                           disabled={savingTicket}
                           className="font-mono text-xs px-2 py-1 rounded cursor-pointer"
                           style={{
@@ -1305,7 +1308,7 @@ if (editingId) {
                             {canIssueDraft(ticket) && (
                               <button
                                 type="button"
-                                onClick={() => issueDraft(ticket)}
+                                onClick={() => setConfirmingDraft(ticket)}
                                 disabled={savingTicket}
                                 style={{
                                   padding: "12px 16px",
@@ -1425,6 +1428,83 @@ if (editingId) {
               </button>
             </div>
           )}
+        </Modal>
+      )}    
+      {confirmingDraft && (
+        <Modal
+          title="Confirm Ticket Issuance"
+          onClose={() => {
+            if (!savingTicket) {
+              setConfirmingDraft(null);
+            }
+          }}
+          width={460}
+        >
+          <p
+            style={{
+              fontSize: 14,
+              color: "var(--color-ink)",
+              marginBottom: 12,
+            }}
+          >
+            Are you sure you want to issue the draft ticket for{" "}
+            <strong>{confirmingDraft.plate}</strong>?
+          </p>
+
+          <p
+            style={{
+              fontSize: 13,
+              color: "var(--color-ink-mid)",
+              marginBottom: 24,
+            }}
+          >
+            This will change the ticket status from Draft to Issued
+            and make it available for Admin review.
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              flexWrap: "wrap",
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              disabled={savingTicket}
+              onClick={() => setConfirmingDraft(null)}
+              style={{
+                padding: "10px 16px",
+                background: "#fff",
+                color: "#334155",
+                border: "1px solid var(--color-rule)",
+                borderRadius: 5,
+                cursor: savingTicket ? "not-allowed" : "pointer",
+                fontWeight: 600,
+              }}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              disabled={savingTicket}
+              onClick={() => issueDraft(confirmingDraft)}
+              style={{
+                padding: "10px 16px",
+                background: "var(--color-primary)",
+                color: "#fff",
+                border: "none",
+                borderRadius: 5,
+                cursor: savingTicket ? "wait" : "pointer",
+                fontWeight: 600,
+                opacity: savingTicket ? 0.7 : 1,
+              }}
+            >
+              {savingTicket ? "Issuing..." : "Yes, Issue Ticket"}
+            </button>
+          </div>
         </Modal>
       )}
     </div>
