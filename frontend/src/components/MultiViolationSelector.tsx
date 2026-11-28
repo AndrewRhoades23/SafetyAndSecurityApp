@@ -169,7 +169,7 @@ export default function MultiViolationSelector({
         }}
       >
         <div>
-          <strong style={{ fontSize: 14 }}>
+          <strong style={{ fontSize: 14, color: "#1e293b" }}>
             Total Fine
           </strong>
 
@@ -187,7 +187,7 @@ export default function MultiViolationSelector({
         <strong
           style={{
             fontSize: 22,
-            color: "var(--color-primary)",
+            color: "#1e293b",
           }}
         >
           ${total.toFixed(2)}
