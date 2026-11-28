@@ -1391,32 +1391,86 @@ if (editingId) {
               </div>
             ))}
           </div>
-          {selected.notes && (
-            <div
-              style={{
-                marginTop: 16,
-                padding: 12,
-                background: "var(--color-panel-alt)",
-                borderRadius: 5,
-                borderLeft: "3px solid var(--color-primary)",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 10,
-                  color: "var(--color-ink-mid)",
-                  fontWeight: 600,
-                  marginBottom: 4,
-                }}
-              >
-                NOTES
-              </div>
-              <div style={{ fontSize: 13, color: "var(--color-ink)" }}>
-                {selected.notes}
-              </div>
-            </div>
-          )}
+          {/* VIOLATIONS AND OFFICER NOTES */}
+          {(() => {
+            const details = readTicketNotes(
+              selected.notes ?? "",
+              selected.violation
+            );
+
+            return (
+              <>
+                <div
+                  style={{
+                    marginTop: 16,
+                    padding: 12,
+                    background: "var(--color-panel-alt)",
+                    borderRadius: 5,
+                    borderLeft: "3px solid var(--color-primary)",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 10,
+                      color: "var(--color-ink-mid)",
+                      fontWeight: 600,
+                      marginBottom: 8,
+                    }}
+                  >
+                    VIOLATIONS
+                  </div>
+
+                  {details.selectedViolations.map((name, index) => (
+                    <div
+                      key={`${name}-${index}`}
+                      style={{
+                        fontSize: 13,
+                        color: "var(--color-ink)",
+                        marginBottom: 4,
+                      }}
+                    >
+                      {index + 1}. {name}
+                    </div>
+                  ))}
+                </div>
+
+                {details.officerNotes && (
+                  <div
+                    style={{
+                      marginTop: 16,
+                      padding: 12,
+                      background: "var(--color-panel-alt)",
+                      borderRadius: 5,
+                      borderLeft: "3px solid var(--color-primary)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: 10,
+                        color: "var(--color-ink-mid)",
+                        fontWeight: 600,
+                        marginBottom: 4,
+                      }}
+                    >
+                      NOTES
+                    </div>
+
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: "var(--color-ink)",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {details.officerNotes}
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
           {canEditTicket(selected) && (
             <div className="flex justify-end mt-5">
               <button
