@@ -200,6 +200,9 @@ app.MapPost("/api/parkingviolations", async (
     // Assign the database ID and timestamp.
     violation.Id = 0;
     violation.DateIssued = DateTime.UtcNow;
+    violation.AppealRequestedAt = null;
+    violation.AppealDecision = null;
+    violation.AppealDecidedAt = null;
 
     // Save the ticket to SQLite.
     db.ParkingViolations.Add(violation);
@@ -233,6 +236,11 @@ app.MapPut("/api/parkingviolations/{id:int}", async (
 var currentStatus = existingViolation.Status;
 var requestedStatus = updatedViolation.Status;
 
+// Console.WriteLine($"Ticket ID: {id}");
+// Console.WriteLine($"Current status: {currentStatus}");
+// Console.WriteLine($"Requested status: {requestedStatus}");
+// Console.WriteLine($"Received appeal date: {updatedViolation.AppealRequestedAt}");
+
 // Validate the requested workflow transition.
 var validTransition = currentStatus switch
 {
@@ -246,8 +254,8 @@ var validTransition = currentStatus switch
 
     "flagged" => requestedStatus is "flagged" or "issued",
 
-    "appealed" => requestedStatus is "appealed" or "issued",
-
+    "appealed" => requestedStatus is "appealed" or "issued" or "reviewed" or "resolved",
+    
     "submitted" => requestedStatus is "submitted" or "resolved",
 
     "resolved" => false,
@@ -263,20 +271,106 @@ if (!validTransition)
     });
 }
 
-// Prevent submission before the appeal period expires.
+// Prevent submission before the appeal and grace periods expire.
 if (currentStatus == "reviewed" &&
     requestedStatus == "submitted")
 {
-    var appealDeadline = existingViolation.DateIssued.AddDays(10);
+    var submissionDeadline =
+        existingViolation.DateIssued.AddDays(17);
 
-    if (DateTime.UtcNow < appealDeadline)
+    if (DateTime.UtcNow < submissionDeadline)
     {
         return Results.BadRequest(new
         {
-            message = "This ticket cannot be submitted until the 10-day appeal period has expired.",
+            message = "This ticket cannot be submitted until the 10-day appeal period and 7-day grace period have expired.",
+            submissionDeadline = submissionDeadline
+        });
+    }
+}
+
+// Validate new appeal requests.
+if (requestedStatus == "appealed" &&
+    currentStatus != "appealed")
+{
+    // Prevent a second appeal after a decision has been made.
+    if (!string.IsNullOrWhiteSpace(existingViolation.AppealDecision))
+    {
+        return Results.BadRequest(new
+        {
+            message = "An appeal decision has already been made for this ticket."
+        });
+    }
+
+    var appealDeadline =
+        existingViolation.DateIssued.AddDays(10);
+
+    var graceDeadline =
+        existingViolation.DateIssued.AddDays(17);
+
+    var now = DateTime.UtcNow;
+
+    // Appeals must be entered before the grace period expires.
+    if (now >= graceDeadline)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The 7-day appeal entry grace period has expired.",
+            graceDeadline = graceDeadline
+        });
+    }
+
+    // Require the date the student requested the appeal.
+    if (!updatedViolation.AppealRequestedAt.HasValue)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The appeal request date is required."
+        });
+    }
+
+    var appealRequestedAt =
+        updatedViolation.AppealRequestedAt.Value;
+
+    // Require an explicitly UTC timestamp.
+    if (appealRequestedAt.Kind != DateTimeKind.Utc)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The appeal request date must be provided in UTC."
+        });
+    }
+
+    // An appeal cannot occur before the ticket was issued.
+    if (appealRequestedAt < existingViolation.DateIssued)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The appeal request date cannot be before the ticket issuance date."
+        });
+    }
+
+    // An appeal cannot be requested in the future.
+    if (appealRequestedAt > now)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The appeal request date cannot be in the future."
+        });
+    }
+
+    // The student must have requested the appeal within 10 days.
+    if (appealRequestedAt >= appealDeadline)
+    {
+        return Results.BadRequest(new
+        {
+            message = "The student must request the appeal within 10 days of the ticket being issued.",
             appealDeadline = appealDeadline
         });
     }
+
+    // Record when the student requested the appeal.
+    existingViolation.AppealRequestedAt = appealRequestedAt;
+    // Console.WriteLine($"Assigned appeal date: {existingViolation.AppealRequestedAt}");
 }
 
     // Require complete information unless the ticket remains a draft.
@@ -315,6 +409,51 @@ if (requestedStatus != "draft")
         });
     }
 
+    // Determine whether an appeal is being approved.
+    var isApprovingAppeal =
+        currentStatus == "appealed" &&
+        (requestedStatus == "reviewed" ||
+        requestedStatus == "resolved");
+
+    // Validate the adjusted fine for approved appeals.
+    if (isApprovingAppeal)
+    {
+        if (updatedViolation.FineAmount > existingViolation.FineAmount)
+        {
+            return Results.BadRequest(new
+            {
+                message = "The adjusted fine cannot exceed the original fine."
+            });
+        }
+
+        if (decimal.Round(updatedViolation.FineAmount, 2)
+            != updatedViolation.FineAmount)
+        {
+            return Results.BadRequest(new
+            {
+                message = "The adjusted fine cannot contain more than two decimal places."
+            });
+        }
+
+        if (requestedStatus == "resolved" &&
+            updatedViolation.FineAmount != 0)
+        {
+            return Results.BadRequest(new
+            {
+                message = "An approved appeal can only be resolved if the remaining fine is zero."
+            });
+        }
+
+        if (requestedStatus == "reviewed" &&
+            updatedViolation.FineAmount <= 0)
+        {
+            return Results.BadRequest(new
+            {
+                message = "A partially approved appeal must have a remaining fine greater than zero."
+            });
+        }
+    }
+
     // Look up the selected violation type.
     var selectedNames = updatedViolation.ViolationType
         .Split(';', StringSplitOptions.RemoveEmptyEntries |
@@ -345,9 +484,29 @@ if (requestedStatus != "draft")
             });
         }
 
-        // Calculate the combined fine.
-        updatedViolation.FineAmount = selectedTypes
-            .Sum(v => v.DefaultFine);
+        // Preserve the fine for workflow transitions and
+        // tickets that have already received an appeal decision.
+        if (isApprovingAppeal)
+        {
+            // Keep the adjusted fine supplied by the administrator.
+        }
+        else if (
+            currentStatus != requestedStatus &&
+            !(currentStatus == "draft" && requestedStatus == "issued")
+        )
+        {
+            updatedViolation.FineAmount = existingViolation.FineAmount;
+        }
+        else if (existingViolation.AppealDecision == "approved")
+        {
+            updatedViolation.FineAmount = existingViolation.FineAmount;
+        }
+        else
+        {
+            // Calculate the combined fine for normal ticket edits.
+            updatedViolation.FineAmount = selectedTypes
+                .Sum(v => v.DefaultFine);
+        }
 
         // Preserve the existing ID relationship for single violations.
         existingViolation.ViolationTypeId =
@@ -381,6 +540,21 @@ if (requestedStatus != "draft")
     if (currentStatus == "draft" && requestedStatus == "issued")
     {
         existingViolation.DateIssued = DateTime.UtcNow;
+    }
+
+    // Record the administrator's appeal decision.
+    if (currentStatus == "appealed")
+    {
+        if (isApprovingAppeal)
+        {
+            existingViolation.AppealDecision = "approved";
+            existingViolation.AppealDecidedAt = DateTime.UtcNow;
+        }
+        else if (requestedStatus == "issued")
+        {
+            existingViolation.AppealDecision = "denied";
+            existingViolation.AppealDecidedAt = DateTime.UtcNow;
+        }
     }
 
     // Update the ticket status.

@@ -26,6 +26,9 @@ public class ParkingViolation
     public string Location { get; set; } = string.Empty;
     public decimal FineAmount { get; set; }
     public DateTime DateIssued { get; set; } = DateTime.UtcNow;
+    public DateTime? AppealRequestedAt { get; set; }
+    public string? AppealDecision { get; set; }
+    public DateTime? AppealDecidedAt { get; set; }
     public string Notes { get; set; } = string.Empty;
 
 // Officer information

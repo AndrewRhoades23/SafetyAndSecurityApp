@@ -23,6 +23,15 @@ namespace SafetyAndSecurityApp.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("AppealDecidedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AppealDecision")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("AppealRequestedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("CreatedById")
                         .IsRequired()
                         .HasColumnType("TEXT");

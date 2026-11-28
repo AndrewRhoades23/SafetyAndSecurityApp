@@ -17,6 +17,9 @@ interface ParkingViolationResponse {
   location: string;
   fineAmount: number;
   dateIssued: string;
+  appealRequestedAt: string | null;
+  appealDecision: "approved" | "denied" | null;
+  appealDecidedAt: string | null;
   notes: string;
   officerId: string;
   officerName: string;
@@ -45,6 +48,7 @@ export interface CreateTicketRequest {
 export interface UpdateTicketRequest
   extends Omit<CreateTicketRequest, "status" | "createdById"> {
   status: TicketStatus;
+  appealRequestedAt?: string | null;
 }
 
 function mapTicket(violation: ParkingViolationResponse): Ticket {
@@ -58,6 +62,9 @@ function mapTicket(violation: ParkingViolationResponse): Ticket {
     location: violation.location,
     fine: violation.fineAmount,
     issuedAt: violation.dateIssued,
+    appealRequestedAt: violation.appealRequestedAt,
+    appealDecision: violation.appealDecision,
+    appealDecidedAt: violation.appealDecidedAt,
     officerId: violation.officerId,
     officerName: violation.officerName,
     createdById: violation.createdById,
@@ -110,6 +117,7 @@ export async function updateTicket(
   id: string,
   ticket: UpdateTicketRequest
 ): Promise<Ticket> {
+  // console.log("Updating ticket:", id, JSON.stringify(ticket));
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PUT",
     headers: {

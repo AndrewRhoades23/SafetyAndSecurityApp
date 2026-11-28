@@ -17,6 +17,9 @@ export interface Ticket {
   location: string
   fine: number
   issuedAt: string // ISO
+  appealRequestedAt?: string | null;
+  appealDecision?: "approved" | "denied" | null;
+  appealDecidedAt?: string | null;
   officerId: string
   createdById?: string
   officerName: string

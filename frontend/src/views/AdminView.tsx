@@ -130,50 +130,104 @@ const STATUSES: TicketStatus[] = [
 const ADMIN_ID = "ADM-001";
 
 const APPEAL_PERIOD_DAYS = 10;
+const APPEAL_GRACE_PERIOD_DAYS = 7;
 
-const APPEAL_PERIOD_MS =
-  APPEAL_PERIOD_DAYS * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-function getAppealDeadline(ticket: Ticket): number {
+// Convert the issuance date to a UTC timestamp.
+function getIssuedTimestamp(ticket: Ticket): number {
   const issuedAt = ticket.issuedAt;
 
   const utcDate = /(?:Z|[+-]\d{2}:\d{2})$/i.test(issuedAt)
     ? issuedAt
     : `${issuedAt}Z`;
 
-  return new Date(utcDate).getTime() + APPEAL_PERIOD_MS;
+  return new Date(utcDate).getTime();
 }
 
+// Original student appeal deadline (10 days).
+function getAppealDeadline(ticket: Ticket): number {
+  return (
+    getIssuedTimestamp(ticket) +
+    APPEAL_PERIOD_DAYS * DAY_MS
+  );
+}
+
+// Administrative appeal entry deadline (17 days).
+function getGraceDeadline(ticket: Ticket): number {
+  return (
+    getAppealDeadline(ticket) +
+    APPEAL_GRACE_PERIOD_DAYS * DAY_MS
+  );
+}
+
+// Determine whether an administrator can record an appeal.
+function canAppealTicket(
+  ticket: Ticket,
+  now: number = Date.now()
+): boolean {
+  return (
+    (ticket.status === "issued" ||
+      ticket.status === "reviewed") &&
+    !ticket.appealDecision &&
+    now < getGraceDeadline(ticket)
+  );
+}
+
+// Determine whether a ticket can be submitted to Sells.
 function canSubmitToSells(
   ticket: Ticket,
   now: number = Date.now()
 ): boolean {
   return (
     ticket.status === "reviewed" &&
-    now >= getAppealDeadline(ticket)
+    now >= getGraceDeadline(ticket)
   );
 }
 
+// Display the current appeal or grace period countdown.
 function getAppealTimeRemaining(
   ticket: Ticket,
   now: number
 ): string {
-  const remaining = getAppealDeadline(ticket) - now;
+  const appealDeadline = getAppealDeadline(ticket);
+  const graceDeadline = getGraceDeadline(ticket);
 
-  if (!Number.isFinite(remaining)) {
+  if (!Number.isFinite(graceDeadline)) {
     return "Invalid issuance date";
   }
 
-  if (remaining <= 0) {
-    return "Appeal period expired";
+  if (now >= graceDeadline) {
+    return "Appeal and grace periods expired";
   }
 
+  const inGracePeriod = now >= appealDeadline;
+
+  const remaining = inGracePeriod
+    ? graceDeadline - now
+    : appealDeadline - now;
+
   const totalMinutes = Math.ceil(remaining / 60000);
+
   const days = Math.floor(totalMinutes / 1440);
   const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
 
-  return `${days}d ${hours}h ${minutes}m remaining`;
+  const period = inGracePeriod
+    ? "Grace period"
+    : "Appeal period";
+
+  return `${period}: ${days}d ${hours}h ${minutes}m remaining`;
+}
+
+function formatLocalDateTime(timestamp: number): string {
+  const date = new Date(timestamp);
+
+  const localDate = new Date(
+    timestamp - date.getTimezoneOffset() * 60000
+  );
+
+  return localDate.toISOString().slice(0, 16);
 }
 
 function canIssueDraft(ticket: Ticket) {
@@ -217,6 +271,14 @@ export default function AdminView({ tickets, setTickets }: {
     useState<string[]>([]);
   const [editOfficerNotes, setEditOfficerNotes] = useState("");
   const [reviewing, setReviewing] = useState<Ticket | null>(null)
+  const [appealing, setAppealing] = useState<Ticket | null>(null);
+  const [appealRequestedAt, setAppealRequestedAt] = useState("");
+  const [decidingAppeal, setDecidingAppeal] = useState<{
+    ticket: Ticket;
+    decision: "approved" | "denied";
+  } | null>(null);
+  const [adjustedAppealFine, setAdjustedAppealFine] =
+    useState("");
   const [flagging, setFlagging] = useState<Ticket | null>(null)
   const [flagNotes, setFlagNotes] = useState("")
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -437,6 +499,255 @@ function fillVehicleDetails(vehicle: Vehicle) {
     (t) => t.status === "issued"
   );
 
+  function openAppealModal(ticket: Ticket) {
+    if (!canAppealTicket(ticket) || savingTicket) {
+      return;
+    }
+
+    setSaveError("");
+
+    // Default to the current time during the appeal period.
+    // During the grace period, require manual date entry.
+    setAppealRequestedAt(
+      Date.now() < getAppealDeadline(ticket)
+        ? formatLocalDateTime(Date.now())
+        : ""
+    );
+
+    setAppealing(ticket);
+  }
+
+  async function appealTicket(t: Ticket) {
+    const currentTicket = tickets.find(
+      (ticket) => ticket.id === t.id
+    );
+
+    if (!currentTicket || savingTicket) {
+      return;
+    }
+
+    setSaveError("");
+
+    if (!canAppealTicket(currentTicket)) {
+      setSaveError(
+        "This ticket is no longer eligible for an appeal."
+      );
+      return;
+    }
+
+    if (!appealRequestedAt) {
+      setSaveError(
+        "Please enter the date and time the student requested the appeal."
+      );
+      return;
+    }
+
+    const requestedDate = new Date(appealRequestedAt);
+    const requestedTimestamp = requestedDate.getTime();
+
+    if (!Number.isFinite(requestedTimestamp)) {
+      setSaveError("Please enter a valid appeal request date.");
+      return;
+    }
+
+    if (requestedTimestamp < getIssuedTimestamp(currentTicket)) {
+      setSaveError(
+        "The appeal request date cannot be before the ticket issuance date."
+      );
+      return;
+    }
+
+    if (requestedTimestamp > Date.now()) {
+      setSaveError(
+        "The appeal request date cannot be in the future."
+      );
+      return;
+    }
+
+    if (requestedTimestamp >= getAppealDeadline(currentTicket)) {
+      setSaveError(
+        "The student must have requested the appeal within 10 days of the ticket being issued."
+      );
+      return;
+    }
+
+    setSavingTicket(true);
+
+    try {
+      const updatedTicket = await updateTicket(currentTicket.id, {
+        studentId: currentTicket.studentId ?? "",
+        violatorName: currentTicket.violatorName ?? "",
+        licensePlate: currentTicket.plate,
+        state: currentTicket.state,
+        vehicleMake: currentTicket.vehicleMake ?? "",
+        vehicleModel: currentTicket.vehicleModel ?? "",
+        vehicleColor: currentTicket.vehicleColor ?? "",
+        violationType: currentTicket.violation,
+        location: currentTicket.location,
+        fineAmount: currentTicket.fine,
+        notes: currentTicket.notes ?? "",
+        officerId: currentTicket.officerId,
+        officerName: currentTicket.officerName,
+        appealRequestedAt: requestedDate.toISOString(),
+        status: "appealed",
+      });
+
+      setTickets((prev) =>
+        prev.map((ticket) =>
+          ticket.id === currentTicket.id
+            ? updatedTicket
+            : ticket
+        )
+      );
+
+      setAppealing(null);
+      setAppealRequestedAt("");
+    } catch (error) {
+      console.error("Failed to record appeal:", error);
+
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Unable to record appeal."
+      );
+    } finally {
+      setSavingTicket(false);
+    }
+  }
+
+  function openAppealDecisionModal(
+    ticket: Ticket,
+    decision: "approved" | "denied"
+  ) {
+    if (
+      ticket.status !== "appealed" ||
+      ticket.appealDecision ||
+      savingTicket
+    ) {
+      return;
+    }
+
+    setSaveError("");
+    setAdjustedAppealFine(ticket.fine.toFixed(2));
+
+    setDecidingAppeal({
+      ticket,
+      decision,
+    });
+  }
+
+  async function decideAppeal(
+    t: Ticket,
+    decision: "approved" | "denied"
+  ) {
+    const currentTicket = tickets.find(
+      (ticket) => ticket.id === t.id
+    );
+
+    if (
+      !currentTicket ||
+      currentTicket.status !== "appealed" ||
+      currentTicket.appealDecision ||
+      savingTicket
+    ) {
+      return;
+    }
+
+    setSaveError("");
+
+    let finalFine = currentTicket.fine;
+    let finalStatus: TicketStatus = "issued";
+
+    // Validate and process an approved appeal.
+    if (decision === "approved") {
+      const adjustedFine = Number(adjustedAppealFine);
+
+      if (
+        adjustedAppealFine.trim() === "" ||
+        !Number.isFinite(adjustedFine)
+      ) {
+        setSaveError("Please enter a valid fine amount.");
+        return;
+      }
+
+      if (adjustedFine < 0) {
+        setSaveError("The fine amount cannot be negative.");
+        return;
+      }
+
+      if (adjustedFine > currentTicket.fine) {
+        setSaveError(
+          "The adjusted fine cannot exceed the original fine."
+        );
+        return;
+      }
+
+      if (
+        Math.abs(
+          adjustedFine * 100 -
+          Math.round(adjustedFine * 100)
+        ) > 0.000001
+      ) {
+        setSaveError(
+          "The fine amount cannot contain more than two decimal places."
+        );
+        return;
+      }
+
+      finalFine = Math.round(adjustedFine * 100) / 100;
+
+      finalStatus =
+        finalFine === 0 ? "resolved" : "reviewed";
+    }
+
+    setSavingTicket(true);
+
+    try {
+      const updatedTicket = await updateTicket(
+        currentTicket.id,
+        {
+          studentId: currentTicket.studentId ?? "",
+          violatorName: currentTicket.violatorName ?? "",
+          licensePlate: currentTicket.plate,
+          state: currentTicket.state,
+          vehicleMake: currentTicket.vehicleMake ?? "",
+          vehicleModel: currentTicket.vehicleModel ?? "",
+          vehicleColor: currentTicket.vehicleColor ?? "",
+          violationType: currentTicket.violation,
+          location: currentTicket.location,
+          fineAmount: finalFine,
+          notes: currentTicket.notes ?? "",
+          officerId: currentTicket.officerId,
+          officerName: currentTicket.officerName,
+          status: finalStatus,
+        }
+      );
+
+      setTickets((prev) =>
+        prev.map((ticket) =>
+          ticket.id === currentTicket.id
+            ? updatedTicket
+            : ticket
+        )
+      );
+
+      setDecidingAppeal(null);
+      setAdjustedAppealFine("");
+
+    } catch (error) {
+      console.error("Failed to decide appeal:", error);
+
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save appeal decision."
+      );
+
+    } finally {
+      setSavingTicket(false);
+    }
+  }
+
   async function reviewTicket(t: Ticket) {
     const currentTicket = tickets.find(
       (ticket) => ticket.id === t.id
@@ -501,11 +812,11 @@ function fillVehicleDetails(vehicle: Vehicle) {
     }
 
     if (!canSubmitToSells(currentTicket)) {
-      setSaveError(
-        "Only reviewed tickets with an expired appeal period can be submitted."
-      );
-      return;
-    }
+    setSaveError(
+      "Only reviewed tickets with expired appeal and grace periods can be submitted."
+    );
+    return;
+  }
 
     setSavingTicket(true);
     setSaveError("");
@@ -1428,26 +1739,55 @@ function openEditTicket(ticket: Ticket) {
                           Issue
                         </button>
                       )}                
-                      {t.status !== "draft" && t.status !== "appealed" && (                        <button
+                      {canAppealTicket(t, now) && (
+                        <button
                           type="button"
-                          onClick={() =>
-                            setTickets((prev) =>
-                              prev.map((ticket) =>
-                                ticket.id === t.id
-                                  ? { ...ticket, status: "appealed" }
-                                  : ticket
-                              )
-                            )
-                          }
-                          className="col-start-2 row-start-1 font-mono text-xs px-2 py-1 rounded cursor-pointer"
+                          onClick={() => openAppealModal(t)}
+                          disabled={savingTicket}
+                          className="col-start-2 row-start-1 font-mono text-xs px-2 py-1 rounded"
                           style={{
                             border: "1px solid var(--color-primary)",
                             background: "var(--color-primary-soft)",
                             color: "var(--color-primary)",
+                            cursor: savingTicket ? "not-allowed" : "pointer",
                           }}
                         >
                           Appeal
                         </button>
+                      )}
+
+                      {t.status === "appealed" && !t.appealDecision && (
+                        <>
+                          <button
+                            type="button"
+                            className="col-start-1 row-start-1 font-mono text-xs px-2 py-1 rounded"
+                            onClick={() => openAppealDecisionModal(t, "approved")}
+                            disabled={savingTicket}
+                            style={{
+                              border: "1px solid #15803d",
+                              background: "#dcfce7",
+                              color: "#15803d",
+                              cursor: savingTicket ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            Approve
+                          </button>
+
+                          <button
+                            type="button"
+                            className="col-start-2 row-start-1 font-mono text-xs px-2 py-1 rounded"
+                            onClick={() => openAppealDecisionModal(t, "denied")}
+                            disabled={savingTicket}
+                            style={{
+                              border: "1px solid #b91c1c",
+                              background: "#fee2e2",
+                              color: "#b91c1c",
+                              cursor: savingTicket ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            Deny
+                          </button>
+                        </>
                       )}
 
                       {(t.status === "issued" ||
@@ -1625,27 +1965,56 @@ function openEditTicket(ticket: Ticket) {
                               </button>
                             )}
 
-                            {ticket.status !== "draft" && ticket.status !== "appealed" && (
+                            {canAppealTicket(ticket, now) && (
                               <button
-                                className="col-start-2 row-start-1 font-mono text-xs px-2 py-1 rounded cursor-pointer"
                                 type="button"
+                                onClick={() => openAppealModal(ticket)}
+                                disabled={savingTicket}
                                 style={{
                                   border: "1px solid var(--color-primary)",
                                   background: "var(--color-primary-soft)",
                                   color: "var(--color-primary)",
+                                  cursor: savingTicket ? "not-allowed" : "pointer",
                                 }}
-                                onClick={() =>
-                                  setTickets((prev) =>
-                                    prev.map((t) =>
-                                      t.id === ticket.id
-                                        ? { ...t, status: "appealed" }
-                                        : t
-                                    )
-                                  )
-                                }
                               >
                                 Appeal
                               </button>
+                            )}
+
+                            {ticket.status === "appealed" && !ticket.appealDecision && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openAppealDecisionModal(ticket, "approved")
+                                  }
+                                  disabled={savingTicket}
+                                  style={{
+                                    border: "1px solid #15803d",
+                                    background: "#dcfce7",
+                                    color: "#15803d",
+                                    cursor: savingTicket ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  Approve Appeal
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openAppealDecisionModal(ticket, "denied")
+                                  }
+                                  disabled={savingTicket}
+                                  style={{
+                                    border: "1px solid #b91c1c",
+                                    background: "#fee2e2",
+                                    color: "#b91c1c",
+                                    cursor: savingTicket ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  Deny Appeal
+                                </button>
+                              </>
                             )}
 
                             {(ticket.status === "issued" ||
@@ -1951,6 +2320,405 @@ function openEditTicket(ticket: Ticket) {
         </Modal>
       )}
 
+      {decidingAppeal && (
+        <Modal
+          title={
+            decidingAppeal.decision === "approved"
+              ? "Approve Appeal"
+              : "Deny Appeal"
+          }
+          onClose={() => {
+            if (!savingTicket) {
+              setDecidingAppeal(null);
+              setSaveError("");
+            }
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            <p
+              style={{
+                fontSize: 13,
+                color: "var(--color-ink-mid)",
+              }}
+            >
+              {decidingAppeal.decision === "approved"
+                ? "Adjust the fine amount based on the outcome of the student's appeal. A remaining fine of $0 will resolve the ticket. A remaining fine greater than $0 will return the ticket to Reviewed."
+                : "Denying this appeal will return the ticket to Pending Review. The original appeal and grace period deadlines will remain unchanged."}
+            </p>
+
+            <Field label="LICENSE PLATE">
+              <input
+                value={decidingAppeal.ticket.plate}
+                readOnly
+                style={{
+                  ...inputStyle,
+                  background: "#f3f4f6",
+                }}
+              />
+            </Field>
+
+            <Field label="VIOLATOR NAME">
+              <input
+                value={
+                  decidingAppeal.ticket.violatorName ||
+                  "Not recorded"
+                }
+                readOnly
+                style={{
+                  ...inputStyle,
+                  background: "#f3f4f6",
+                }}
+              />
+            </Field>
+
+            <Field label="VIOLATION">
+              <input
+                value={decidingAppeal.ticket.violation}
+                readOnly
+                style={{
+                  ...inputStyle,
+                  background: "#f3f4f6",
+                }}
+              />
+            </Field>
+
+            <Field label="ORIGINAL FINE AMOUNT">
+              <input
+                value={`$${decidingAppeal.ticket.fine.toFixed(2)}`}
+                readOnly
+                style={{
+                  ...inputStyle,
+                  background: "#f3f4f6",
+                }}
+              />
+              {decidingAppeal.decision === "approved" && (
+                <Field label="ADJUSTED FINE AMOUNT ($)">
+                  <input
+                    type="number"
+                    min={0}
+                    max={decidingAppeal.ticket.fine}
+                    step="0.01"
+                    value={adjustedAppealFine}
+                    disabled={savingTicket}
+                    onChange={(e) => {
+                      setAdjustedAppealFine(e.target.value);
+                      setSaveError("");
+                    }}
+                    style={inputStyle}
+                  />
+                </Field>
+              )}
+              {decidingAppeal.decision === "approved" &&
+                adjustedAppealFine.trim() !== "" &&
+                Number.isFinite(Number(adjustedAppealFine)) &&
+                Number(adjustedAppealFine) >= 0 &&
+                Number(adjustedAppealFine) <= decidingAppeal.ticket.fine &&
+                Math.abs(
+                  Number(adjustedAppealFine) * 100 -
+                  Math.round(Number(adjustedAppealFine) * 100)
+                ) < 0.000001 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                      padding: 12,
+                      borderRadius: 6,
+                      background: "var(--color-primary-soft)",
+                      color: "#1f2937",
+                      fontSize: 13,
+                    }}
+                  >
+                    <div>
+                      <strong>Fine reduction: </strong>
+                      $
+                      {(
+                        decidingAppeal.ticket.fine -
+                        Number(adjustedAppealFine)
+                      ).toFixed(2)}
+                    </div>
+
+                    <div>
+                      <strong>Remaining fine: </strong>
+                      ${Number(adjustedAppealFine).toFixed(2)}
+                    </div>
+
+                    <div>
+                      <strong>New status: </strong>
+
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color:
+                            Number(adjustedAppealFine) === 0
+                              ? "#15803d"
+                              : "#1d4ed8",
+                        }}
+                      >
+                        {Number(adjustedAppealFine) === 0
+                          ? "RESOLVED"
+                          : "REVIEWED"}
+                      </span>
+                    </div>
+                  </div>
+              )}
+            </Field>
+
+            <Field label="APPEAL REQUESTED AT">
+              <input
+                value={
+                  decidingAppeal.ticket.appealRequestedAt
+                    ? new Date(
+                        /(?:Z|[+-]\d{2}:\d{2})$/i.test(
+                          decidingAppeal.ticket.appealRequestedAt
+                        )
+                          ? decidingAppeal.ticket.appealRequestedAt
+                          : `${decidingAppeal.ticket.appealRequestedAt}Z`
+                      ).toLocaleString()
+                    : "Not recorded"
+                }
+                readOnly
+                style={{
+                  ...inputStyle,
+                  background: "#f3f4f6",
+                }}
+              />
+            </Field>
+
+            {saveError && (
+              <p
+                role="alert"
+                style={{
+                  color: "#b91c1c",
+                  fontSize: 13,
+                }}
+              >
+                {saveError}
+              </p>
+            )}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                marginTop: 8,
+              }}
+            >
+              <button
+                type="button"
+                disabled={savingTicket}
+                onClick={() => {
+                  setDecidingAppeal(null);
+                  setSaveError("");
+                }}
+                style={{
+                  ...inputStyle,
+                  width: "auto",
+                  cursor: savingTicket
+                    ? "not-allowed"
+                    : "pointer",
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={savingTicket}
+                onClick={() =>
+                  decideAppeal(
+                    decidingAppeal.ticket,
+                    decidingAppeal.decision
+                  )
+                }
+                style={{
+                  ...inputStyle,
+                  width: "auto",
+                  background:
+                    decidingAppeal.decision === "approved"
+                      ? "#15803d"
+                      : "#b91c1c",
+                  color: "#fff",
+                  fontWeight: 600,
+                  cursor: savingTicket
+                    ? "not-allowed"
+                    : "pointer",
+                }}
+              >
+                {savingTicket
+                  ? "Saving..."
+                  : decidingAppeal.decision === "approved"
+                    ? "Confirm Approval"
+                    : "Confirm Denial"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {appealing && (
+        <Modal
+          title="Record Student Appeal"
+          onClose={() => {
+            if (!savingTicket) {
+              setDecidingAppeal(null);
+              setAdjustedAppealFine("");
+              setSaveError("");
+            }
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+
+            <p style={{ fontSize: 13, color: "var(--color-ink-mid)" }}>
+              Enter the date and time the student requested their
+              appeal in person. The request must have occurred
+              within 10 days of the ticket being issued.
+            </p>
+
+            <Field label="LICENSE PLATE">
+              <input
+                value={appealing.plate}
+                readOnly
+                style={{ ...inputStyle, background: "#f3f4f6" }}
+              />
+            </Field>
+
+            <Field label="DATE ISSUED">
+              <input
+                value={new Date(
+                  getIssuedTimestamp(appealing)
+                ).toLocaleString()}
+                readOnly
+                style={{ ...inputStyle, background: "#f3f4f6" }}
+              />
+            </Field>
+
+            <Field label="STUDENT APPEAL DEADLINE">
+              <input
+                value={new Date(
+                  getAppealDeadline(appealing)
+                ).toLocaleString()}
+                readOnly
+                style={{ ...inputStyle, background: "#f3f4f6" }}
+              />
+            </Field>
+
+            <Field label="APPEAL ENTRY DEADLINE">
+              <input
+                value={new Date(
+                  getGraceDeadline(appealing)
+                ).toLocaleString()}
+                readOnly
+                style={{ ...inputStyle, background: "#f3f4f6" }}
+              />
+            </Field>
+
+            {now >= getAppealDeadline(appealing) && (
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 5,
+                  background: "#fef3c7",
+                  color: "#92400e",
+                  fontSize: 12,
+                }}
+              >
+                This ticket is in the 7-day grace period.
+                Only appeals requested before the original
+                student appeal deadline may be recorded.
+              </div>
+            )}
+
+            <Field label="DATE AND TIME APPEAL REQUESTED *">
+              <input
+                type="datetime-local"
+                required
+                value={appealRequestedAt}
+                onChange={(e) =>
+                  setAppealRequestedAt(e.target.value)
+                }
+                min={formatLocalDateTime(
+                  Math.ceil(getIssuedTimestamp(appealing) / 60000) * 60000
+                )}
+                max={formatLocalDateTime(
+                  Math.min(
+                    now,
+                    getAppealDeadline(appealing) - 1
+                  )
+                )}
+                style={inputStyle}
+              />
+            </Field>
+
+            {saveError && (
+              <p
+                role="alert"
+                style={{ color: "#b91c1c", fontSize: 13 }}
+              >
+                {saveError}
+              </p>
+            )}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+              }}
+            >
+              <button
+                type="button"
+                disabled={savingTicket}
+                onClick={() => {
+                  setDecidingAppeal(null);
+                  setAdjustedAppealFine("");
+                  setSaveError("");
+                }}
+                style={{
+                  ...inputStyle,
+                  width: "auto",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={
+                  savingTicket ||
+                  !appealRequestedAt ||
+                  !canAppealTicket(appealing, now)
+                }
+                onClick={() => appealTicket(appealing)}
+                style={{
+                  ...inputStyle,
+                  width: "auto",
+                  background: "var(--color-primary)",
+                  color: "#fff",
+                  opacity:
+                    savingTicket ||
+                    !appealRequestedAt ||
+                    !canAppealTicket(appealing, now)
+                      ? 0.5
+                      : 1,
+                  cursor: "pointer",
+                }}
+              >
+                {savingTicket ? "Saving..." : "Record Appeal"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {/* Submit to Sells confirmation */}
       {reviewing && (
         <Modal
@@ -1977,10 +2745,10 @@ function openEditTicket(ticket: Ticket) {
               lineHeight: 1.6,
             }}
           >
-            The 10-day appeal period has expired.
-            Please verify the ticket information below before continuing.
-            Confirming will move this ticket from Reviewed to the
-            Sells processing queue.
+            The 10-day appeal period and the additional 7-day grace
+            period have expired. Please verify the ticket information
+            below before continuing. Confirming will move this ticket
+            from Reviewed to the Sells processing queue.
           </p>
           <div
             style={{

@@ -93,8 +93,7 @@ export default function SellsView({ tickets, setTickets }: {
         licensePlate: ticket.plate,
         state: ticket.state,
         vehicleMake: ticket.vehicleMake ?? "",
-        vehicleModel: "",
-        vehicleColor: ticket.vehicleColor ?? "",
+        vehicleModel: ticket.vehicleModel ?? "",        vehicleColor: ticket.vehicleColor ?? "",
         violationType: ticket.violation,
         location: ticket.location,
         fineAmount: ticket.fine,
@@ -181,7 +180,10 @@ export default function SellsView({ tickets, setTickets }: {
             <div style={{ padding: "0 20px 16px", borderTop: "1px solid var(--color-surface-dark-light)", paddingTop: 16 }}>
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--color-slate)", marginBottom: 8 }}>TOTAL FINES (VIEW)</div>
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 22, color: "var(--color-primary-light)" }}>
-                ${totalFine.toLocaleString()}
+                ${totalFine.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
               </div>
               <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--color-ink-muted)", marginTop: 2 }}>
                 {filtered.length} ticket{filtered.length !== 1 ? "s" : ""}
@@ -198,7 +200,11 @@ export default function SellsView({ tickets, setTickets }: {
                 <span style={{ fontFamily: "var(--font-mono)", fontSize: 8, color: "var(--color-slate)", letterSpacing: "0.06em" }}>{(label as string).slice(0, 3).toUpperCase()}</span>
               </div>
             ))}
-            <div style={{ marginTop: "auto", fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--color-primary-light)", fontWeight: 700 }} title={`Total fines: $${totalFine.toLocaleString()}`}>
+            <div style={{ marginTop: "auto", fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--color-primary-light)", fontWeight: 700 }} 
+            title={`Total fines: $${totalFine.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`}>
               $
             </div>
           </div>
@@ -271,7 +277,7 @@ export default function SellsView({ tickets, setTickets }: {
               ["License Plate", `${selected.plate} (${selected.state})`],
               ["Vehicle", `${selected.vehicleColor ?? "—"} ${selected.vehicleMake ?? "—"}`],
               ["Violation", selected.violation],
-              ["Fine Amount", `$${selected.fine}`],
+              ["Fine Amount", `$${selected.fine.toFixed(2)}`],
               ["Location", selected.location],
               ["Issued By", selected.officerName],
               ["Issue Date", new Date(selected.issuedAt).toLocaleString()],
@@ -290,6 +296,30 @@ export default function SellsView({ tickets, setTickets }: {
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--color-ink-mid)", fontWeight: 600 }}>STATUS</span>
             <StatusBadge status={selected.status} />
           </div>
+
+          {selected.appealDecision === "approved" && (
+            <div
+              style={{
+                marginTop: 12,
+                marginBottom: 16,
+                padding: 12,
+                background: "#eff6ff",
+                border: "1px solid #bfdbfe",
+                borderLeft: "3px solid #2563eb",
+                borderRadius: 5,
+                color: "#1e40af",
+                fontSize: 13,
+              }}
+            >
+              <strong>Appeal Approved</strong>
+
+              <div style={{ marginTop: 4 }}>
+                The fine amount has been reviewed through the
+                appeal process. Process only the remaining fine
+                of ${selected.fine.toFixed(2)}.
+              </div>
+            </div>
+          )}
 
           {selectedDetails && (
             <div
