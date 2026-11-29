@@ -254,9 +254,10 @@ var validTransition = currentStatus switch
 
     "flagged" => requestedStatus is "flagged" or "issued",
 
-    "appealed" => requestedStatus is "appealed" or "issued" or "reviewed" or "resolved",
+    "appealed" => requestedStatus is "appealed" or "issued" 
+        or "reviewed" or "resolved",
     
-    "submitted" => requestedStatus is "submitted" or "resolved",
+    "submitted" => requestedStatus == "resolved",
 
     "resolved" => false,
 
@@ -269,6 +270,17 @@ if (!validTransition)
     {
         message = $"Cannot change ticket status from {currentStatus} to {requestedStatus}."
     });
+}
+
+// Submitted tickets are locked and can only be resolved.
+if (currentStatus == "submitted" &&
+    requestedStatus == "resolved")
+{
+    existingViolation.Status = "resolved";
+
+    await db.SaveChangesAsync();
+
+    return Results.Ok(existingViolation);
 }
 
 // Prevent submission before the appeal and grace periods expire.

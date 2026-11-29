@@ -242,7 +242,7 @@ function canEditTicket(ticket: Ticket) {
     return ticket.createdById === ADMIN_ID;
   }
 
-  return ["issued", "flagged", "submitted"].includes(ticket.status);
+  return ["issued", "flagged"].includes(ticket.status);
 }
 
 const OFFICERS = [
