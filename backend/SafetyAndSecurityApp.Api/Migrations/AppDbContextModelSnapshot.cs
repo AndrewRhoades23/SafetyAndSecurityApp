@@ -62,6 +62,10 @@ namespace SafetyAndSecurityApp.Api.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ParkingPassId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -116,6 +120,10 @@ namespace SafetyAndSecurityApp.Api.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("LicensePlate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ParkingPassId")
                         .IsRequired()
                         .HasColumnType("TEXT");
 

@@ -290,6 +290,7 @@ export default function AdminView({ tickets, setTickets }: {
     violatorName: "",
     plate: "",
     state: "",
+    parkingPassId: "",
     violation:"",
     location: "",
     fine: "",
@@ -357,6 +358,7 @@ async function saveTicket(status: "draft" | "issued") {
       violatorName: form.violatorName.trim(),
       licensePlate: form.plate.trim(),
       state: form.state.trim(),
+      parkingPassId: form.parkingPassId.trim(),
       vehicleMake: form.make.trim(),
       vehicleModel: form.model.trim(),
       vehicleColor: form.color.trim(),
@@ -431,6 +433,7 @@ async function lookupVehicle() {
         studentId: "",
         violatorName: "",
         state: "",
+        parkingPassId: "",
         make: "",
         model: "",
         color: "",
@@ -461,6 +464,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
     ...prev,
     plate: vehicle.licensePlate,
     state: vehicle.state,
+    parkingPassId: vehicle.parkingPassId,
     studentId: vehicle.studentId,
     violatorName: vehicle.violatorName,
     make: vehicle.vehicleMake,
@@ -579,6 +583,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
         violatorName: currentTicket.violatorName ?? "",
         licensePlate: currentTicket.plate,
         state: currentTicket.state,
+        parkingPassId: currentTicket.parkingPassId,
         vehicleMake: currentTicket.vehicleMake ?? "",
         vehicleModel: currentTicket.vehicleModel ?? "",
         vehicleColor: currentTicket.vehicleColor ?? "",
@@ -710,6 +715,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
           violatorName: currentTicket.violatorName ?? "",
           licensePlate: currentTicket.plate,
           state: currentTicket.state,
+          parkingPassId: currentTicket.parkingPassId,
           vehicleMake: currentTicket.vehicleMake ?? "",
           vehicleModel: currentTicket.vehicleModel ?? "",
           vehicleColor: currentTicket.vehicleColor ?? "",
@@ -770,6 +776,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
         violatorName: currentTicket.violatorName ?? "",
         licensePlate: currentTicket.plate,
         state: currentTicket.state,
+        parkingPassId: currentTicket.parkingPassId,
         vehicleMake: currentTicket.vehicleMake ?? "",
         vehicleModel: currentTicket.vehicleModel ?? "",
         vehicleColor: currentTicket.vehicleColor ?? "",
@@ -827,6 +834,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
         violatorName: currentTicket.violatorName ?? "",
         licensePlate: currentTicket.plate,
         state: currentTicket.state,
+        parkingPassId: currentTicket.parkingPassId,
         vehicleMake: currentTicket.vehicleMake ?? "",
         vehicleModel: currentTicket.vehicleModel ??"",
         vehicleColor: currentTicket.vehicleColor ?? "",
@@ -874,6 +882,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
         violatorName: t.violatorName ?? "",
         licensePlate: t.plate,
         state: t.state,
+        parkingPassId: t.parkingPassId,
         vehicleMake: t.vehicleMake ?? "",
         vehicleModel: t.vehicleModel ?? "",
         vehicleColor: t.vehicleColor ?? "",
@@ -928,6 +937,7 @@ function fillVehicleDetails(vehicle: Vehicle) {
         violatorName: t.violatorName ?? "",
         licensePlate: t.plate,
         state: t.state,
+        parkingPassId: t.parkingPassId,
         vehicleMake: t.vehicleMake ?? "",
         vehicleModel: t.vehicleModel ?? "",
         vehicleColor: t.vehicleColor ?? "",
@@ -1016,6 +1026,7 @@ function openEditTicket(ticket: Ticket) {
         violatorName: t.violatorName ?? "",
         licensePlate: t.plate,
         state: t.state,
+        parkingPassId: t.parkingPassId,
         vehicleMake: t.vehicleMake ?? "",
         vehicleModel: t.vehicleModel ?? "",
         vehicleColor: t.vehicleColor ?? "",
@@ -1374,6 +1385,7 @@ function openEditTicket(ticket: Ticket) {
                         studentId: "",
                         violatorName: "",
                         state: "",
+                        parkingPassId: "",
                         make: "",
                         model: "",
                         color: "",
@@ -1456,6 +1468,20 @@ function openEditTicket(ticket: Ticket) {
                   />
                 </Field>
               </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <Field label="PARKING PASS ID">
+                  <input
+                    value={form.parkingPassId}
+                    onChange={(e) =>
+                      setForm({ ...form, parkingPassId: e.target.value })
+                    }
+                    placeholder="Parking pass ID"
+                    style={inputStyle}
+                  />
+                </Field>
+              </div>
+
               <div className="admin-form-grid">
                 <Field label="VEHICLE MAKE">
                   <input
@@ -2144,7 +2170,7 @@ function openEditTicket(ticket: Ticket) {
             <Field label="LICENSE PLATE">
               <input
                 value={editing.plate}
-                onChange={(e) => setEditing({ ...editing, plate: e.target.value })}
+                onChange={(e) => setEditing({...editing, plate: e.target.value, parkingPassId: ""})}
                 style={{
                   ...inputStyle,
                   fontFamily: "var(--font-mono)",
@@ -2155,11 +2181,26 @@ function openEditTicket(ticket: Ticket) {
             <Field label="STATE">
               <input
                 value={editing.state}
-                onChange={(e) => setEditing({ ...editing, state: e.target.value })}
+                onChange={(e) => setEditing({...editing, state: e.target.value, parkingPassId: ""})}
                 maxLength={2}
                 style={{ ...inputStyle, fontFamily: "var(--font-mono)" }}
               />
             </Field>
+
+            <Field label="PARKING PASS ID">
+              <input
+                value={editing.parkingPassId ?? ""}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    parkingPassId: e.target.value
+                  })
+                }
+                placeholder="Parking pass ID"
+                style={inputStyle}
+              />
+            </Field>
+
             <Field label="VEHICLE MAKE">
               <input
                 value={editing.vehicleMake ?? ""}

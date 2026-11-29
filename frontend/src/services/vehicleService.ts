@@ -5,6 +5,7 @@ export interface Vehicle {
   id: number;
   licensePlate: string;
   state: string;
+  parkingPassId: string;
   studentId: string;
   violatorName: string;
   vehicleMake: string;

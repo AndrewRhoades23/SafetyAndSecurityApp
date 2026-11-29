@@ -142,7 +142,8 @@ export default function OfficerView({ tickets, setTickets }: {
     studentId: "",
     violatorName: "",
     plate: "",
-    state: "CA",
+    state: "",
+    parkingPassId: "",
     violation: "",
     location: "",
     fine: "",
@@ -173,7 +174,8 @@ export default function OfficerView({ tickets, setTickets }: {
       studentId: "",
       violatorName: "",
       plate: "",
-      state: "CA",
+      state: "",
+      parkingPassId: "",
       violation: "",
       location: "",
       fine: "",
@@ -212,6 +214,7 @@ async function lookupVehicle() {
         studentId: "",
         violatorName: "",
         state: "",
+        parkingPassId: "",
         make: "",
         model: "",
         color: "",
@@ -243,6 +246,7 @@ async function lookupVehicle() {
       ...prev,
       plate: vehicle.licensePlate,
       state: vehicle.state,
+      parkingPassId: vehicle.parkingPassId,
       studentId: vehicle.studentId,
       violatorName: vehicle.violatorName,
       make: vehicle.vehicleMake,
@@ -275,6 +279,7 @@ async function lookupVehicle() {
       studentId: ticket.studentId ?? "",
       violatorName: ticket.violatorName ?? "",
       plate: ticket.plate,
+      parkingPassId: ticket.parkingPassId,
       state: ticket.state,
       violation: ticket.violation,
       location: ticket.location,
@@ -311,6 +316,7 @@ async function lookupVehicle() {
         violatorName: ticket.violatorName ?? "",
         licensePlate: ticket.plate,
         state: ticket.state,
+        parkingPassId: ticket.parkingPassId,
         vehicleMake: ticket.vehicleMake ?? "",
         vehicleModel: ticket.vehicleModel ?? "",
         vehicleColor: ticket.vehicleColor ?? "",
@@ -350,6 +356,7 @@ async function lookupVehicle() {
     violatorName: form.violatorName.trim(),
     plate: form.plate.trim(),
     state: form.state.trim(),
+    parkingPassId: form.parkingPassId.trim(),
     violation: form.violation,
     location: form.location.trim(),
     fine: Number(form.fine),
@@ -395,6 +402,7 @@ if (editingId) {
       violatorName: details.violatorName,
       licensePlate: details.plate,
       state: details.state,
+      parkingPassId: details.parkingPassId,
       vehicleMake: details.vehicleMake,
       vehicleModel: details.vehicleModel,
       vehicleColor: details.vehicleColor,
@@ -447,6 +455,7 @@ if (editingId) {
       violatorName: details.violatorName,
       licensePlate: details.plate,
       state: details.state,
+      parkingPassId: details.parkingPassId,
       vehicleMake: details.vehicleMake,
       vehicleModel: details.vehicleModel,
       vehicleColor: details.vehicleColor,
@@ -827,6 +836,7 @@ if (editingId) {
                         studentId: "",
                         violatorName: "",
                         state: "",
+                        parkingPassId: "",
                         make: "",
                         model: "",
                         color: "",
@@ -895,12 +905,26 @@ if (editingId) {
                     onChange={(e) =>
                       setForm({ ...form, state: e.target.value.toUpperCase() })
                     }
+                    placeholder="e.g. CA"
                     maxLength={2}
                     style={{
                       ...inputStyle,
                       fontFamily: "var(--font-mono)",
                       textAlign: "center",
                     }}
+                  />
+                </Field>
+              </div>
+                    
+              <div style={{ marginBottom: 14 }}>
+                <Field label="PARKING PASS ID">
+                  <input
+                    value={form.parkingPassId}
+                    onChange={(e) =>
+                      setForm({ ...form, parkingPassId: e.target.value })
+                    }
+                    placeholder="Parking pass ID"
+                    style={inputStyle}
                   />
                 </Field>
               </div>

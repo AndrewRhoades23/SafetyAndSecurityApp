@@ -9,6 +9,7 @@ public class Vehicle
     public string State { get; set; } = string.Empty;
 
     public string StudentId { get; set; } = string.Empty;
+    public string ParkingPassId { get; set; } = string.Empty;
     public string ViolatorName { get; set; } = string.Empty;
 
     public string VehicleMake { get; set; } = string.Empty;

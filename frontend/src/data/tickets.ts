@@ -11,6 +11,7 @@ export interface Ticket {
   id: string
   plate: string
   state: string
+  parkingPassId?: string;
   studentId?: string
   violatorName?: string
   violation: string

@@ -15,6 +15,7 @@ public static class DbSeeder
                 new Vehicle
                 {
                     LicensePlate = "ABC1234",
+                    ParkingPassId = "PASS-001",
                     State = "MO",
                     StudentId = "100001",
                     ViolatorName = "John Smith",
@@ -25,6 +26,7 @@ public static class DbSeeder
                 new Vehicle
                 {
                     LicensePlate = "XYZ5678",
+                    ParkingPassId = "PASS-002",
                     State = "MO",
                     StudentId = "100002",
                     ViolatorName = "Sarah Johnson",
@@ -35,6 +37,7 @@ public static class DbSeeder
                 new Vehicle
                 {
                     LicensePlate = "DEF9012",
+                    ParkingPassId = "PASS-003",
                     State = "KS",
                     StudentId = "100003",
                     ViolatorName = "Michael Brown",
@@ -43,6 +46,26 @@ public static class DbSeeder
                     VehicleColor = "Blue"
                 }
             );
+        }
+
+        // Assign parking pass IDs to existing sample vehicles.
+        var sampleVehicles = new[]
+        {
+            new { Plate = "ABC1234", State = "MO", PassId = "PASS-001" },
+            new { Plate = "XYZ5678", State = "MO", PassId = "PASS-002" },
+            new { Plate = "DEF9012", State = "KS", PassId = "PASS-003" }
+        };
+
+        foreach (var sample in sampleVehicles)
+        {
+            var vehicle = await db.Vehicles.FirstOrDefaultAsync(v =>
+                v.LicensePlate == sample.Plate && v.State == sample.State);
+
+            if (vehicle != null &&
+                string.IsNullOrWhiteSpace(vehicle.ParkingPassId))
+            {
+                vehicle.ParkingPassId = sample.PassId;
+            }
         }
 
         var violationTypes = new List<ViolationType>

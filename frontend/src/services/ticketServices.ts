@@ -10,6 +10,7 @@ interface ParkingViolationResponse {
   violatorName: string;
   licensePlate: string;
   state: string;
+  parkingPassId?: string;
   vehicleMake: string;
   vehicleModel: string;
   vehicleColor: string;
@@ -32,6 +33,7 @@ export interface CreateTicketRequest {
   violatorName: string;
   licensePlate: string;
   state: string;
+  parkingPassId?: string;
   vehicleMake: string;
   vehicleModel: string;
   vehicleColor: string;
@@ -56,6 +58,7 @@ function mapTicket(violation: ParkingViolationResponse): Ticket {
     id: String(violation.id),
     plate: violation.licensePlate,
     state: violation.state,
+    parkingPassId: violation.parkingPassId,
     studentId: violation.studentId,
     violatorName: violation.violatorName,
     violation: violation.violationType,

@@ -16,6 +16,7 @@ public class ParkingViolation
     // Vehicle information at time of ticket
     public string LicensePlate { get; set; } = string.Empty;
     public string State { get; set; } = string.Empty;
+    public string ParkingPassId { get; set; } = string.Empty;
     public string VehicleMake { get; set; } = string.Empty;
     public string VehicleModel { get; set; } = string.Empty;
     public string VehicleColor { get; set; } = string.Empty;
@@ -31,12 +32,12 @@ public class ParkingViolation
     public DateTime? AppealDecidedAt { get; set; }
     public string Notes { get; set; } = string.Empty;
 
-// Officer information
-public string OfficerId { get; set; } = string.Empty;
-public string OfficerName { get; set; } = string.Empty;
+    // Officer information
+    public string OfficerId { get; set; } = string.Empty;
+    public string OfficerName { get; set; } = string.Empty;
 
-// Original ticket creator
-public string CreatedById { get; set; } = string.Empty;
+    // Original ticket creator
+    public string CreatedById { get; set; } = string.Empty;
 
     // Ticket workflow
     public string Status { get; set; } = "issued";

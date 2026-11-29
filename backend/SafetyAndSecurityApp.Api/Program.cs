@@ -540,6 +540,7 @@ if (requestedStatus != "draft")
     existingViolation.ViolatorName = updatedViolation.ViolatorName;
     existingViolation.LicensePlate = updatedViolation.LicensePlate;
     existingViolation.State = updatedViolation.State;
+    existingViolation.ParkingPassId = updatedViolation.ParkingPassId;
     existingViolation.VehicleMake = updatedViolation.VehicleMake;
     existingViolation.VehicleModel = updatedViolation.VehicleModel;
     existingViolation.VehicleColor = updatedViolation.VehicleColor;
