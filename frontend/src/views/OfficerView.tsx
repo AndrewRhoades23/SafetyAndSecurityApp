@@ -357,7 +357,7 @@ async function lookupVehicle() {
     plate: form.plate.trim(),
     state: form.state.trim(),
     parkingPassId: form.parkingPassId.trim(),
-    violation: form.violation,
+    violation: selectedViolations.join(", "),
     location: form.location.trim(),
     fine: Number(form.fine),
     vehicleMake: form.make.trim(),
@@ -406,7 +406,7 @@ if (editingId) {
       vehicleMake: details.vehicleMake,
       vehicleModel: details.vehicleModel,
       vehicleColor: details.vehicleColor,
-      violationType: details.violation,
+      violationType: selectedViolations.join("; "),
       location: details.location,
       fineAmount: details.fine,
       notes: details.notes,
@@ -459,7 +459,7 @@ if (editingId) {
       vehicleMake: details.vehicleMake,
       vehicleModel: details.vehicleModel,
       vehicleColor: details.vehicleColor,
-      violationType: details.violation,
+      violationType: selectedViolations.join("; "),
       location: details.location,
       fineAmount: details.fine,
       notes: details.notes,
@@ -976,7 +976,7 @@ if (editingId) {
 
                     setForm((prev) => ({
                       ...prev,
-                      violation: selectedTypes[0]?.name ?? "",
+                      violation: violations.join(", "),
                       fine: violations.length > 0 ? String(total) : "",
                     }));
                   }}

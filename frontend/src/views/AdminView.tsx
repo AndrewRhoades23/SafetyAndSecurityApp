@@ -1528,7 +1528,7 @@ function openEditTicket(ticket: Ticket) {
 
                     setForm((prev) => ({
                       ...prev,
-                      violation: selectedTypes[0]?.name ?? "",
+                      violation: violations.join("; "),
                       fine: selectedTypes.length > 0
                         ? String(total)
                         : "",

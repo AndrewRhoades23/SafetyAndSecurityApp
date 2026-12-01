@@ -120,7 +120,7 @@ export async function updateTicket(
   id: string,
   ticket: UpdateTicketRequest
 ): Promise<Ticket> {
-  // console.log("Updating ticket:", id, JSON.stringify(ticket));
+  console.log("Updating ticket:", id, JSON.stringify(ticket));
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PUT",
     headers: {

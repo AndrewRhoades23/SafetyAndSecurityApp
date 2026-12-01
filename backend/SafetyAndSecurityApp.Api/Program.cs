@@ -336,9 +336,21 @@ app.MapPost("/api/parkingviolations", async (
 
         if (selectedTypes.Count != selectedNames.Count)
         {
+            var invalidNames = selectedNames
+                .Except(selectedTypes.Select(v => v.Name))
+                .ToList();
+
+            Console.WriteLine(
+                $"Received violations: {string.Join(" | ", selectedNames)}"
+            );
+
+            Console.WriteLine(
+                $"Matched violations: {string.Join(" | ", selectedTypes.Select(v => v.Name))}"
+            );
+
             return Results.BadRequest(new
             {
-                message = "One or more violation types are invalid."
+                message = $"Invalid violation types: {string.Join(", ", invalidNames)}"
             });
         }
 
@@ -658,9 +670,21 @@ if (requestedStatus != "draft")
 
         if (selectedTypes.Count != selectedNames.Count)
         {
+            var invalidNames = selectedNames
+                .Except(selectedTypes.Select(v => v.Name))
+                .ToList();
+
+            Console.WriteLine(
+                $"Received violations: {string.Join(" | ", selectedNames)}"
+            );
+
+            Console.WriteLine(
+                $"Matched violations: {string.Join(" | ", selectedTypes.Select(v => v.Name))}"
+            );
+
             return Results.BadRequest(new
             {
-                message = "One or more violation types are invalid."
+                message = $"Invalid violation types: {string.Join(", ", invalidNames)}"
             });
         }
 
