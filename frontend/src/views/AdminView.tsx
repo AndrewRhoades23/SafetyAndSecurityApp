@@ -1542,7 +1542,7 @@ function openEditTicket(ticket: Ticket) {
                   </p>
                 )}
               </div>
-              <div className="admin-form-grid admin-location-grid">
+              <div style={{ marginBottom: 14 }}>
                 <Field label="LOCATION *">
                   <input
                     required
@@ -1552,18 +1552,6 @@ function openEditTicket(ticket: Ticket) {
                     }
                     placeholder="Street address and district"
                     style={inputStyle}
-                  />
-                </Field>
-                <Field label="FINE AMOUNT ($) *">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    value={form.fine}
-                    onChange={(e) => setForm({ ...form, fine: e.target.value })}
-                    placeholder="0"
-                    style={{ ...inputStyle, fontFamily: "var(--font-mono)" }}
                   />
                 </Field>
               </div>

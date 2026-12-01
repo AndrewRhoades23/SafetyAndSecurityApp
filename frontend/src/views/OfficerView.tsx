@@ -989,7 +989,7 @@ if (editingId) {
                 )}
               </div>
 
-              <div className="officer-form-grid officer-location-grid">
+              <div style={{ marginBottom: 14 }}>
                 <Field label="LOCATION *">
                   <input
                     required={!editingId || editingTicket?.status !== "draft"}
@@ -999,23 +999,6 @@ if (editingId) {
                     }
                     placeholder="Street address and district"
                     style={inputStyle}
-                  />
-                </Field>
-                <Field label="FINE AMOUNT ($) *">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required={!editingId || editingTicket?.status !== "draft"}
-                    value={form.fine}
-                    onChange={(e) => setForm({ ...form, fine: e.target.value })}
-                    placeholder="0"
-                    style={{
-                      ...inputStyle,
-                      fontFamily: "var(--font-mono)",
-                      background: "var(--color-panel-alt)",
-                      cursor: "default",
-                    }}
                   />
                 </Field>
               </div>
