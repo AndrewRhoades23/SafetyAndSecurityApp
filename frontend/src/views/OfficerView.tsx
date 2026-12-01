@@ -1037,6 +1037,8 @@ if (editingId) {
                 >
                   {savingTicket
                     ? "Saving..."
+                    : editingTicket?.status === "flagged"
+                      ? "Reissue Ticket"
                     : editingId && editingTicket?.status !== "draft"
                       ? "Save Changes"
                       : "Issue Ticket"}

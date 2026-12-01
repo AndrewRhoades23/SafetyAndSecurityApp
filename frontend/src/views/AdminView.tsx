@@ -2330,7 +2330,7 @@ function openEditTicket(ticket: Ticket) {
                 </p>
               )}
             </button>
-            {canIssueDraft(editing) && (
+            {(canIssueDraft(editing) || editing.status === "flagged") && (
               <button
                 type="button"
                 onClick={() => saveChanges(editing, "issued")}
@@ -2347,7 +2347,11 @@ function openEditTicket(ticket: Ticket) {
                   cursor: savingTicket ? "not-allowed" : "pointer",
                 }}
               >
-                {savingTicket ? "Issuing..." : "Issue Ticket"}
+                {savingTicket
+                  ? "Issuing..."
+                  : editing.status === "flagged"
+                    ? "Reissue Ticket"
+                    : "Issue Ticket"}
               </button>
             )}
           </div>

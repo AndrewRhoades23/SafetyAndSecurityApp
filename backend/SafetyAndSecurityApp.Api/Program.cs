@@ -696,7 +696,8 @@ if (requestedStatus != "draft")
         }
         else if (
             currentStatus != requestedStatus &&
-            !(currentStatus == "draft" && requestedStatus == "issued")
+            !(currentStatus == "draft" && requestedStatus == "issued") &&
+            !(currentStatus == "flagged" && requestedStatus == "issued")
         )
         {
             updatedViolation.FineAmount = existingViolation.FineAmount;

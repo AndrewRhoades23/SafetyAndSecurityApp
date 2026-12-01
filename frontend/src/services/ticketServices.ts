@@ -53,6 +53,12 @@ export interface UpdateTicketRequest
   appealRequestedAt?: string | null;
 }
 
+function normalizeUtcDate(date: string): string {
+  return /(?:Z|[+-]\d{2}:\d{2})$/i.test(date)
+    ? date
+    : `${date}Z`;
+}
+
 function mapTicket(violation: ParkingViolationResponse): Ticket {
   return {
     id: String(violation.id),
@@ -64,10 +70,16 @@ function mapTicket(violation: ParkingViolationResponse): Ticket {
     violation: violation.violationType,
     location: violation.location,
     fine: violation.fineAmount,
-    issuedAt: violation.dateIssued,
-    appealRequestedAt: violation.appealRequestedAt,
+    issuedAt: normalizeUtcDate(violation.dateIssued),    
+    appealRequestedAt: violation.appealRequestedAt
+      ? normalizeUtcDate(violation.appealRequestedAt)
+      : null,
+
     appealDecision: violation.appealDecision,
-    appealDecidedAt: violation.appealDecidedAt,
+
+    appealDecidedAt: violation.appealDecidedAt
+      ? normalizeUtcDate(violation.appealDecidedAt)
+      : null,
     officerId: violation.officerId,
     officerName: violation.officerName,
     createdById: violation.createdById,
