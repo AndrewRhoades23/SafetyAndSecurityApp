@@ -279,7 +279,7 @@ async function lookupVehicle() {
       studentId: ticket.studentId ?? "",
       violatorName: ticket.violatorName ?? "",
       plate: ticket.plate,
-      parkingPassId: ticket.parkingPassId,
+      parkingPassId: ticket.parkingPassId ?? "",
       state: ticket.state,
       violation: ticket.violation,
       location: ticket.location,
@@ -1255,15 +1255,8 @@ if (editingId) {
                           {ticket.plate}
                         </span>
 
-                        <span
-                          style={{
-                            marginLeft: 10,
-                            textTransform: "capitalize",
-                            color: "#334155",
-                            fontWeight: 500,
-                          }}
-                        >
-                          — {ticket.status}
+                        <span style={{ marginLeft: 10 }}>
+                          — <StatusBadge status={ticket.status} textOnly />
                         </span>
                       </summary>
                       <div

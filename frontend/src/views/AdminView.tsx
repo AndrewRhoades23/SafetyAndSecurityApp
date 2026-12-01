@@ -5,7 +5,7 @@ import {
 } from "../data/tickets"
 import TicketTable from "../components/TicketTable"
 import SearchBar from "../components/SearchBar"
-/* import StatusBadge from "../components/StatusBadge" */
+import StatusBadge from "../components/StatusBadge"
 import Modal from "../components/Modal"
 import { createTicket, updateTicket } from "../services/ticketServices.ts"
 import { searchVehicles, type Vehicle } from "../services/vehicleService"
@@ -1935,15 +1935,8 @@ function openEditTicket(ticket: Ticket) {
                             {ticket.plate}
                           </span>
 
-                          <span
-                            style={{
-                              marginLeft: 10,
-                              textTransform: "capitalize",
-                              color: "#334155",
-                              fontWeight: 500,
-                            }}
-                          >
-                            — {ticket.status}
+                          <span style={{ marginLeft: 10 }}>
+                            — <StatusBadge status={ticket.status} textOnly />
                           </span>
                         </summary>
                         <div className="admin-mobile-ticket-details">

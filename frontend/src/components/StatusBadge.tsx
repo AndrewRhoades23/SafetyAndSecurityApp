@@ -44,8 +44,10 @@ const CONFIG: Record<
 
 export default function StatusBadge({
   status,
+  textOnly = false,
 }: {
   status: TicketStatus;
+  textOnly?: boolean;
 }) {
   const c = CONFIG[status] ?? {
     label: "UNKNOWN",
@@ -62,12 +64,12 @@ export default function StatusBadge({
       className="inline-block whitespace-nowrap shrink-0"
       style={{
         fontFamily: "var(--font-mono)",
-        fontSize: 10,
+        fontSize: textOnly ? 12 : 10,
         fontWeight: 500,
         letterSpacing: "0.08em",
-        padding: "2px 8px",
-        borderRadius: 3,
-        background: c.bg,
+        padding: textOnly ? "0" : "2px 8px",
+        borderRadius: textOnly ? "0" : 3,
+        background: textOnly ? "transparent" : c.bg,
         color: c.color,
       }}
     >
