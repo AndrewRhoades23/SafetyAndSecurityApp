@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using SafetyAndSecurityApp.Api.Data;
 using SafetyAndSecurityApp.Api.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,7 +14,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins("http://localhost:5173")
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
 
@@ -20,6 +25,39 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Add services to the container.
 builder.Services.AddOpenApi();
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "TMS.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+
+        options.Cookie.SecurePolicy =
+            builder.Environment.IsDevelopment()
+                ? CookieSecurePolicy.SameAsRequest
+                : CookieSecurePolicy.Always;
+
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = 403;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 var app = builder.Build();
 app.UseCors("AllowReactFrontend");
@@ -41,10 +79,140 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 var summaries = new[]
 {
     "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
 };
+
+// Authenticate a user
+app.MapPost("/api/auth/login", async (
+    LoginRequest request,
+    AppDbContext db,
+    IPasswordHasher<User> passwordHasher,
+    HttpContext context) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Username) ||
+        string.IsNullOrWhiteSpace(request.Password))
+    {
+        return Results.BadRequest(new
+        {
+            message = "Username and password are required."
+        });
+    }
+
+    var normalizedUsername =
+        request.Username.Trim().ToLowerInvariant();
+
+    var user = await db.Users
+        .FirstOrDefaultAsync(u =>
+            u.Username == normalizedUsername);
+
+    if (user == null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var passwordResult = passwordHasher.VerifyHashedPassword(
+        user,
+        user.PasswordHash,
+        request.Password
+    );
+
+    if (passwordResult == PasswordVerificationResult.Failed)
+    {
+        return Results.Unauthorized();
+    }
+
+    // Ensure the account has a recognized role.
+    if (user.Role is not ("developer" or "admin" or "officer" or "sells"))
+    {
+        return Results.Unauthorized();
+    }
+
+    // Create the authenticated user's identity.
+    var claims = new List<Claim>
+    {
+        new Claim(
+            ClaimTypes.NameIdentifier,
+            user.Id.ToString()
+        ),
+        new Claim(
+            ClaimTypes.Name,
+            user.Username
+        ),
+        new Claim(
+            ClaimTypes.Role,
+            user.Role
+        ),
+        new Claim(
+            "FullName",
+            user.FullName
+        )
+    };
+
+    var identity = new ClaimsIdentity(
+        claims,
+        CookieAuthenticationDefaults.AuthenticationScheme
+    );
+
+    var principal = new ClaimsPrincipal(identity);
+
+    // Create the authentication cookie.
+    await context.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal
+    );
+
+    return Results.Ok(new
+    {
+        id = user.Id,
+        username = user.Username,
+        role = user.Role,
+        fullName = user.FullName
+    });
+}).AllowAnonymous();
+
+// Retrieve the currently authenticated user
+app.MapGet("/api/auth/me", (HttpContext context) =>
+{
+    var user = context.User;
+
+    return Results.Ok(new
+    {
+        id = int.Parse(
+            user.FindFirstValue(ClaimTypes.NameIdentifier)!
+        ),
+        username = user.Identity?.Name,
+        role = user.FindFirstValue(ClaimTypes.Role),
+        fullName = user.FindFirstValue("FullName")
+    });
+}).RequireAuthorization();
+
+// End the authenticated user's session
+app.MapPost("/api/auth/logout", async (HttpContext context) =>
+{
+    await context.SignOutAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme
+    );
+
+    return Results.Ok(new
+    {
+        message = "Successfully logged out."
+    });
+}).RequireAuthorization();
+
+// Temporary endpoint for testing role authorization
+app.MapGet("/api/auth/check", () =>
+{
+    return Results.Ok(new
+    {
+        message = "Developer access granted."
+    });
+}).RequireAuthorization(policy =>
+    policy.RequireRole("developer"));
 
 app.MapGet("/api/vehicles/search", async (
     string plate,
@@ -582,7 +750,4 @@ if (requestedStatus != "draft")
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+record LoginRequest(string Username, string Password);

@@ -1,6 +1,7 @@
 
 using Microsoft.EntityFrameworkCore;
 using SafetyAndSecurityApp.Api.Models;
+using Microsoft.AspNetCore.Identity;
 
 namespace SafetyAndSecurityApp.Api.Data;
 
@@ -126,6 +127,65 @@ public static class DbSeeder
             {
                 // Update fines for existing violation types
                 existingType.DefaultFine = violationType.DefaultFine;
+            }
+        }
+
+        // Initial demonstration user accounts
+        var demoUsers = new[]
+        {
+            new
+            {
+                Username = "developer",
+                Password = "DemoDev123!",
+                Role = "developer",
+                FullName = "Developer"
+            },
+            new
+            {
+                Username = "admin",
+                Password = "DemoAdmin123!",
+                Role = "admin",
+                FullName = "C. Thompson"
+            },
+            new
+            {
+                Username = "officer",
+                Password = "DemoOfficer123!",
+                Role = "officer",
+                FullName = "J. Martinez"
+            },
+            new
+            {
+                Username = "sells",
+                Password = "DemoSells123!",
+                Role = "sells",
+                FullName = "A. Reyes"
+            }
+        };
+
+        var passwordHasher = new PasswordHasher<User>();
+
+        foreach (var demoUser in demoUsers)
+        {
+            var existingUser = await db.Users
+                .FirstOrDefaultAsync(u =>
+                    u.Username == demoUser.Username);
+
+            if (existingUser == null)
+            {
+                var user = new User
+                {
+                    Username = demoUser.Username,
+                    Role = demoUser.Role,
+                    FullName = demoUser.FullName
+                };
+
+                user.PasswordHash = passwordHasher.HashPassword(
+                    user,
+                    demoUser.Password
+                );
+
+                db.Users.Add(user);
             }
         }
 

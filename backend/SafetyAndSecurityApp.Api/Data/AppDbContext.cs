@@ -18,11 +18,17 @@ public class AppDbContext : DbContext
 
     // Violation types and their associated fines
     public DbSet<ViolationType> ViolationTypes { get; set; }
-
+    // User accounts for authentication
+    public DbSet<User> Users { get; set; }
     
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Prevent duplicate usernames
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique();
 
         // Prevent duplicate registrations for the same plate and state
         modelBuilder.Entity<Vehicle>()
