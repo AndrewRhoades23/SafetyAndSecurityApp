@@ -959,16 +959,19 @@ if (editingId) {
               </div>
 
               <div style={{ marginBottom: 14 }}>
+                {/* MULTI-FINE: Reusable component that allows 
+                an officer or admin to select multiple violations */}
                 <MultiViolationSelector
                   violationTypes={violationTypes}
+                  // Update the selected violations
                   selectedViolations={selectedViolations}
                   onChange={(violations) => {
                     setSelectedViolations(violations);
-
+                    // Find the selected violations and their fine amounts
                     const selectedTypes = violationTypes.filter((type) =>
                       violations.includes(type.name)
                     );
-
+                     // Add the fines together to calculate the total
                     const total = selectedTypes.reduce(
                       (sum, type) => sum + type.defaultFine,
                       0
